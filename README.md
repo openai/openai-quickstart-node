@@ -54,8 +54,8 @@ To run the examples with the Node.js SDK, you will need:
 
    PowerShell (Windows):
 
-   ```bash
-   $ setx OPENAI_API_KEY "<your_api_key>"
+   ```powershell
+   $env:OPENAI_API_KEY = "your-api-key"
    ```
 
    **Set it globally:**
