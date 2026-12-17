@@ -10,16 +10,17 @@ let batch = await openai.batches.retrieve(batchId);
 
 console.log("Batch: ", batch);
 
-// Check the status of the batch job every 30 seconds until it is completed with a timeout of 20 minutes
+// Poll for up to 20 minutes. Only wait while the batch is still active.
+const terminalStatuses = ["completed", "failed", "expired", "cancelled"];
 const TIMEOUT = 1200000;
 const startTime = Date.now();
 while (
-  batch.status !== "completed" &&
-  batch.status !== "failed" &&
+  !terminalStatuses.includes(batch.status) &&
   Date.now() - startTime < TIMEOUT
 ) {
   batch = await openai.batches.retrieve(batch.id);
   console.log("Batch status: ", batch.status);
+  if (terminalStatuses.includes(batch.status)) break;
   await new Promise((resolve) => setTimeout(resolve, 30000));
 }
 
@@ -34,5 +35,5 @@ if (batch.status === "completed") {
   const results = await resultsFile.text();
   console.log("Results: ", results);
 } else {
-  console.log("Batch job failed or timed out");
+  console.log("Batch did not complete. Last status:", batch.status);
 }
