@@ -80,6 +80,28 @@ To run the examples with the Node.js SDK, you will need:
    $ node chat_completions/index.js
    ```
 
+## Choose a model
+
+Use the same `OPENAI_API_KEY`, `OPENAI_PROJECT_ID` and `OPENAI_ORG_ID` as the job. The last two are optional. Check [model availability](https://developers.openai.com/api/docs/guides/rate-limits#model-availability), required features and [pricing](https://developers.openai.com/api/docs/pricing) before changing models.
+
+### Chat Completions
+
+The chat examples use `gpt-4o` or `gpt-4o-mini`. Both are [scheduled to shut down on January 14, 2027](https://developers.openai.com/api/docs/deprecations#2026-10-14-gpt-4-series-model-deprecations). They warn once at startup. An example never switches models on its own.
+
+To select the listed replacement, set `OPENAI_CHAT_MODEL=gpt-6-luna` in your shell. Try the example that uses your features, such as function calling or images, and check the answer.
+
+### Batch
+
+`node batch/index.js` checks access with the first request in `batch/requests.jsonl`. It uses `OPENAI_CHAT_MODEL` for the supplied sample or honors the model you set in all rows. It won't replace a different custom ID.
+
+- The script prints the first Batch ID. Keep the process running while it waits for a complete text answer.
+- If the first request succeeds, the script sends only the remaining rows with the same client. Keep both IDs. Two consecutive 24-hour Batch windows can take up to 48 hours.
+- If the script stops, check your existing [batches](https://platform.openai.com/batches) before restarting. Download available output and error files. Match results by `custom_id` and remove completed rows before resubmitting. The [Batch guide](https://developers.openai.com/api/docs/guides/batch) shows how to retrieve both files.
+
+### Images
+
+DALL·E 3 shut down on May 12, 2026. [Choose an image model](https://developers.openai.com/api/docs/guides/image-generation) that supports 1024 × 1024 output. Set `OPENAI_IMAGE_MODEL` before running `node images/index.js`. For example, to select GPT Image 2.6 Sunburst in Bash, run `export OPENAI_IMAGE_MODEL=gpt-image-2.6-sunburst`. The script saves a new PNG in the working directory or prints the image URL.
+
 ## Examples
 
 Explore the examples below to learn how to use the Node.js SDK for your specific use case.
@@ -141,7 +163,7 @@ Explore the examples below to learn how to use the Node.js SDK for your specific
   </tr>
   <tr>
     <td rowspan="2">Batch</td>
-    <td>Create a batch job</td>
+    <td>Check one request before submitting the rest</td>
     <td><a href="/batch/index.js">batch/index.js</a></td>
   </tr>
   <tr>

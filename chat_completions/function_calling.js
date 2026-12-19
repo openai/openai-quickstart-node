@@ -1,5 +1,7 @@
 import OpenAI from "openai";
+import { selectChatModel } from "./model.js";
 
+const model = selectChatModel("gpt-4o");
 const openai = new OpenAI();
 
 const USER_INPUT = "What is the weather in New York and Paris?";
@@ -40,14 +42,14 @@ const getCompletion = async () => {
   console.log(`User input: ${USER_INPUT}`);
 
   const completion = await openai.chat.completions.create({
-    model: "gpt-4o",
+    model,
     messages: messages,
     tools: tools.map((tool) => ({ type: "function", function: tool })),
   });
 
   console.log(completion.choices[0].message);
 
-  for (const toolCall of completion.choices[0].message.tool_calls) {
+  for (const toolCall of completion.choices[0].message.tool_calls ?? []) {
     const name = toolCall.function.name;
     const args = JSON.parse(toolCall.function.arguments);
 

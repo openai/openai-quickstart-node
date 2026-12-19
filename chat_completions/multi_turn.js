@@ -1,6 +1,8 @@
 import OpenAI from "openai";
+import { selectChatModel } from "./model.js";
 import readline from "readline";
 
+const model = selectChatModel("gpt-4o-mini");
 const openai = new OpenAI();
 
 // Create a readline interface to read user input from the terminal
@@ -17,7 +19,7 @@ async function chat() {
     messages.push({ role: "user", content: input });
 
     const completion = await openai.chat.completions.create({
-      model: "gpt-4o-mini",
+      model,
       messages: messages,
     });
 
