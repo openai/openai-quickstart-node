@@ -92,11 +92,11 @@ To select the listed replacement, set `OPENAI_CHAT_MODEL=gpt-6-luna` in your she
 
 ### Batch
 
-`node batch/index.js` checks access with the first request in `batch/requests.jsonl`. It uses `OPENAI_CHAT_MODEL` for the supplied sample or honors the model you set in all rows. It won't replace a different custom ID.
+`node batch/index.js` submits all five requests in `batch/requests.jsonl` at [Batch rates](https://developers.openai.com/api/docs/pricing) in one 24-hour window. It uses `OPENAI_CHAT_MODEL` for the supplied sample or honors the model you set in all rows. It won't replace a different custom ID.
 
-- The script prints the first Batch ID. Keep the process running while it waits for a complete text answer.
-- If the first request succeeds, the script sends only the remaining rows with the same client. Keep both IDs. Two consecutive 24-hour Batch windows can take up to 48 hours.
-- If the script stops, check your existing [batches](https://platform.openai.com/batches) before restarting. Download available output and error files. Match results by `custom_id` and remove completed rows before resubmitting. The [Batch guide](https://developers.openai.com/api/docs/guides/batch) shows how to retrieve both files.
+1. Save the input file ID and Batch ID. Batch checks model access for the job during validation. Creation alone doesn't mean the requests ran. Access can also change after validation.
+2. If creation times out, the job might still finish. Check your [batches](https://platform.openai.com/batches) for the same `input_file_id` before submitting again.
+3. Check the final status, `errors.data` and `request_counts`. [Download available output and error files](https://developers.openai.com/api/docs/guides/batch), even if the batch expired. Match rows by `custom_id`, verify the answers and remove completed rows before retrying.
 
 ### Images
 

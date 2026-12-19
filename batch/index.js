@@ -19,55 +19,24 @@ for (const row of rows) {
   ids.add(row.custom_id);
   row.body.model = model;
 }
-console.log("Batch model", model);
+console.log(`Submitting ${rows.length} requests for ${model} at Batch rates in one 24h window.`);
 const openai = new OpenAI();
+const input = rows.map((row) => JSON.stringify(row)).join("\n") + "\n";
+const file = await openai.files.create({
+  file: await toFile(Buffer.from(input), "requests.jsonl"),
+  purpose: "batch",
+});
+console.log("Input file", file.id);
 
-async function submit(requests) {
-  const input = requests.map((row) => JSON.stringify(row)).join("\n") + "\n";
-  const file = await openai.files.create({
-    file: await toFile(Buffer.from(input), "requests.jsonl"),
-    purpose: "batch",
-  });
-  console.log("Input file", file.id);
-  const batch = await openai.batches.create({
-    input_file_id: file.id,
-    endpoint,
-    completion_window: "24h",
-  }, { maxRetries: 0 });
-  console.log("Batch created", batch.id);
-  return batch;
-}
-
-// Use the first real request to check Batch access and keep its result.
-let trial = await submit(rows.slice(0, 1));
-let delay = 120_000;
-while (["validating", "in_progress", "finalizing"].includes(trial.status)) {
-  await new Promise((resolve) => setTimeout(resolve, delay));
-  delay = Math.min(2 * delay, 15 * 60_000);
-  trial = await openai.batches.retrieve(trial.id);
-}
-
-console.log("First batch", trial.id, trial.status);
-console.log("Output file", trial.output_file_id, "Error file", trial.error_file_id);
-if (trial.status !== "completed" || !trial.output_file_id) {
-  throw new Error("Check the first batch before submitting the remaining requests.");
-}
-
-const output = await openai.files.content(trial.output_file_id);
-const result = JSON.parse(await output.text());
-const choice = result.response?.body?.choices?.[0];
-if (
-  result.custom_id !== rows[0].custom_id ||
-  result.error ||
-  result.response?.status_code !== 200 ||
-  choice?.finish_reason !== "stop" ||
-  choice.message?.refusal ||
-  !choice.message?.content?.trim()
-) {
-  throw new Error("The first request did not return a complete answer. Check its result.");
-}
-
-if (rows.length > 1) {
-  const rest = await submit(rows.slice(1));
-  console.log("Keep results from both batches", trial.id, rest.id);
-}
+// Batch validates model access before processing these requests.
+const batch = await openai.batches.create({
+  input_file_id: file.id,
+  endpoint,
+  completion_window: "24h",
+}, { maxRetries: 0 }).catch((error) => {
+  console.error(`If the response was lost, check existing batches for input_file_id ${file.id} before resubmitting.`);
+  throw error;
+});
+console.log("Batch", batch.id, batch.status);
+console.log("Check validation errors and request counts. Match output and error rows by custom_id.");
+console.log("https://platform.openai.com/batches");
