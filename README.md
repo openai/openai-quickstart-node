@@ -163,7 +163,7 @@ Explore the examples below to learn how to use the Node.js SDK for your specific
   </tr>
   <tr>
     <td rowspan="2">Batch</td>
-    <td>Check one request before submitting the rest</td>
+    <td>Submit a batch and check its status</td>
     <td><a href="/batch/index.js">batch/index.js</a></td>
   </tr>
   <tr>

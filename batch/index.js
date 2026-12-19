@@ -40,3 +40,6 @@ const batch = await openai.batches.create({
 console.log("Batch", batch.id, batch.status);
 console.log("Check validation errors and request counts. Match output and error rows by custom_id.");
 console.log("https://platform.openai.com/batches");
+if (["failed", "expired", "cancelled"].includes(batch.status)) {
+  process.exitCode = 1;
+}
