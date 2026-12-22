@@ -13,15 +13,16 @@ console.log("Fine tuning job: ", fineTuningJob);
 // Check the status of the fine-tuning job every 10 seconds until it succeeds, fails or is cancelled with a timeout of 20 minutes
 const TIMEOUT = 1200000;
 const startTime = Date.now();
+const isTerminal = (status) => ["succeeded", "failed", "cancelled"].includes(status);
 while (
-  fineTuningJob.status !== "succeeded" &&
-  fineTuningJob.status !== "failed" &&
-  fineTuningJob.status !== "cancelled" &&
+  !isTerminal(fineTuningJob.status) &&
   Date.now() - startTime < TIMEOUT
 ) {
   fineTuningJob = await openai.fineTuning.jobs.retrieve(fineTuningJob.id);
   console.log("Fine tuning job status: ", fineTuningJob.status);
-  await new Promise((resolve) => setTimeout(resolve, 10000));
+  if (!isTerminal(fineTuningJob.status)) {
+    await new Promise((resolve) => setTimeout(resolve, 10000));
+  }
 }
 
 if (fineTuningJob.status === "succeeded") {

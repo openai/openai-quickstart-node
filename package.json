@@ -4,7 +4,7 @@
   "description": "node quickstart for OpenAI APIs",
   "main": "index.js",
   "scripts": {
-    "test": "echo \"Error: no test specified\" && exit 1"
+    "test": "node --experimental-vm-modules test/fine-tuning-poll.test.js"
   },
   "license": "MIT",
   "dependencies": {
