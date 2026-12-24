@@ -29,6 +29,7 @@ async function run(
     const reply = replies[requests.length];
     requests.push({ path: req.url, method: req.method, body });
 
+    if (typeof reply === "function") return reply(res);
     if (typeof reply === "string") {
       res.setHeader("Content-Type", "application/jsonl");
       res.end(reply);
@@ -182,6 +183,20 @@ test("batch upload uses one model, unique IDs and the same endpoint as the job",
     assert.ok(row.body.input);
   }
   assert.match(stdout, /retrieve_results.js batch_1/);
+});
+
+test("a lost creation response does not resubmit the batch", async (t) => {
+  const { requests, stderr } = await run(
+    t,
+    "batch/index.js",
+    [{ id: "file_1" }, (res) => res.destroy()],
+    { exitCode: 1 },
+  );
+  assert.deepEqual(
+    requests.map(({ method, path }) => `${method} ${path}`),
+    ["POST /v1/files", "POST /v1/batches"],
+  );
+  assert.match(stderr, /input_file_id file_1 before resubmitting/);
 });
 
 const retrieve = "batch/retrieve_results.js";
