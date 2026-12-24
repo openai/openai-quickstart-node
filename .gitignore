@@ -34,3 +34,4 @@ yarn-error.log*
 # Example output
 strawberry-*.png
 /results.jsonl
+/embedding.json

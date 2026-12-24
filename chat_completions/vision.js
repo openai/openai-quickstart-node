@@ -4,7 +4,7 @@ const openai = new OpenAI();
 
 const USER_INPUT = "What are the main differences between the two images?";
 
-const response = await openai.chat.completions.create({
+const completion = await openai.chat.completions.create({
   model: "gpt-6-luna",
   messages: [
     {
@@ -31,6 +31,10 @@ const response = await openai.chat.completions.create({
   ],
 });
 
+const { message, finish_reason } = completion.choices[0];
+const reply = message.refusal ?? message.content;
+if (finish_reason !== "stop" || !reply) {
+  throw new Error(`No complete reply (finish_reason: ${finish_reason}).`);
+}
 console.log(`User input: ${USER_INPUT}\n-------------\n`);
-const { content, refusal } = response.choices[0].message;
-console.log(content ?? refusal);
+console.log(reply);
