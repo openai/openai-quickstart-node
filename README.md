@@ -55,7 +55,7 @@ Image generation writes a new `strawberry-<timestamp>.png` in the current direct
 
 ### Process a batch
 
-1. Run [`node batch/index.js`](batch/index.js) once to upload [five sample requests](batch/requests.jsonl) and create a batch. Save the printed batch ID. Each run submits a new batch.
+1. Run [`node batch/index.js`](batch/index.js) once to upload [five sample requests](batch/requests.jsonl) and create a batch. Save the printed input file ID and batch ID. If you lose the response, check [your batches](https://platform.openai.com/batches) for the same `input_file_id` before running the script again. Each run can create a new billable batch.
 2. Run [`node batch/retrieve_results.js batch_abc123`](batch/retrieve_results.js) with your batch ID. Repeat this command later if the batch is still running, or append `--wait` to poll every 30 seconds for up to 20 minutes. A batch can take up to 24 hours.
 
 The script sends successful rows to standard output and diagnostics to standard error. To save the JSONL, append `> results.jsonl` to the retrieval command. Match rows by `custom_id` because [batch results can arrive out of order](https://developers.openai.com/api/docs/guides/batch). The script preserves available partial results and exits with a nonzero status for failed requests, cancelled or expired batches, and polling timeouts.

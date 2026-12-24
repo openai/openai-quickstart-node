@@ -7,11 +7,24 @@ const file = await openai.files.create({
   purpose: "batch",
 });
 
-const batch = await openai.batches.create({
-  input_file_id: file.id,
-  endpoint: "/v1/responses",
-  completion_window: "24h",
-});
+console.log(`Uploaded input file ${file.id}`);
 
-console.log(`Created batch ${batch.id}. Processing can take up to 24 hours.`);
-console.log(`Check results with node batch/retrieve_results.js ${batch.id}`);
+try {
+  // The server may have created the batch even if the response was lost.
+  const batch = await openai.batches.create(
+    {
+      input_file_id: file.id,
+      endpoint: "/v1/responses",
+      completion_window: "24h",
+    },
+    { maxRetries: 0 },
+  );
+
+  console.log(`Created batch ${batch.id}. Processing can take up to 24 hours.`);
+  console.log(`Check results with node batch/retrieve_results.js ${batch.id}`);
+} catch (error) {
+  console.error(
+    `Check https://platform.openai.com/batches for input_file_id ${file.id} before resubmitting.`,
+  );
+  throw error;
+}
