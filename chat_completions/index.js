@@ -1,15 +1,13 @@
 import OpenAI from "openai";
+
 const openai = new OpenAI();
 
 const completion = await openai.chat.completions.create({
-  model: "gpt-4o-mini",
+  model: "gpt-6-luna",
   messages: [
-    { role: "system", content: "You are a helpful assistant." },
-    {
-      role: "user",
-      content: "Write a haiku about recursion in programming.",
-    },
+    { role: "user", content: "Write a haiku about recursion in programming." },
   ],
 });
 
-console.log(completion.choices[0].message);
+const { content, refusal } = completion.choices[0].message;
+console.log(content ?? refusal);

@@ -1,23 +1,17 @@
-import fs from "fs";
+import { createReadStream } from "node:fs";
 import OpenAI from "openai";
-const openai = new OpenAI();
 
+const openai = new OpenAI();
 const file = await openai.files.create({
-  file: fs.createReadStream("batch/requests.jsonl"),
+  file: createReadStream(new URL("./requests.jsonl", import.meta.url)),
   purpose: "batch",
 });
 
-console.log("Batch file created");
-console.log(file);
-
 const batch = await openai.batches.create({
   input_file_id: file.id,
-  endpoint: "/v1/chat/completions",
+  endpoint: "/v1/responses",
   completion_window: "24h",
 });
 
-console.log("Batch created");
-console.log(batch);
-
-console.log("Next step: Run retrieve_results.js with Job ID ", batch.id);
-console.log("This can take up to 24h to complete.");
+console.log(`Created batch ${batch.id}. Processing can take up to 24 hours.`);
+console.log(`Check results with node batch/retrieve_results.js ${batch.id}`);

@@ -1,80 +1,69 @@
 import OpenAI from "openai";
 
 const openai = new OpenAI();
-
-const USER_INPUT = "What is the weather in New York and Paris?";
-
 const messages = [
-  { role: "system", content: "You are a helpful assistant." },
-  {
-    role: "user",
-    content: USER_INPUT,
-  },
+  { role: "user", content: "What is the weather in New York and Paris?" },
 ];
 
-const tools = [
-  {
+const weatherTool = {
+  type: "function",
+  function: {
     name: "get_weather",
-    description: "Get the weather for a given location",
+    description: "Get the current weather in a city using its local units.",
+    strict: true,
     parameters: {
       type: "object",
       properties: {
-        location: {
-          type: "string",
-          description:
-            "The location to get the weather for, in the format of: city, state (if applicable), country",
-        },
-        unit: {
-          type: "string",
-          description:
-            "The unit of measurement for the weather. If not specified, use the most common unit used at the provided location (e.g. celsius for Europe, fahrenheit for USA).",
-          enum: ["celsius", "fahrenheit"],
-        },
+        location: { type: "string", description: "City and country" },
+        unit: { type: "string", enum: ["celsius", "fahrenheit"] },
       },
       required: ["location", "unit"],
+      additionalProperties: false,
     },
   },
-];
+};
 
-const getCompletion = async () => {
-  console.log(`User input: ${USER_INPUT}`);
+// This mock returns the same temperature for every city.
+function getWeather(call) {
+  if (call.type !== "function" || call.function.name !== "get_weather") {
+    throw new Error("Unexpected tool call.");
+  }
 
+  const { location, unit } = JSON.parse(call.function.arguments);
+  if (
+    typeof location !== "string" ||
+    !location.trim() ||
+    !["celsius", "fahrenheit"].includes(unit)
+  ) {
+    throw new Error("Invalid weather arguments.");
+  }
+  return `${location}: ${unit === "fahrenheit" ? "68°F" : "20°C"}`;
+}
+
+// A turn can request several tools or answer directly. Bound the number of calls.
+const maxTurns = 4;
+for (let turn = 1; turn <= maxTurns; turn++) {
   const completion = await openai.chat.completions.create({
-    model: "gpt-4o",
-    messages: messages,
-    tools: tools.map((tool) => ({ type: "function", function: tool })),
+    model: "gpt-6-luna",
+    // Luna requires this setting for tools in Chat Completions.
+    reasoning_effort: "none",
+    messages,
+    tools: [weatherTool],
+    tool_choice: turn === maxTurns ? "none" : "auto",
   });
 
-  console.log(completion.choices[0].message);
-
-  for (const toolCall of completion.choices[0].message.tool_calls) {
-    const name = toolCall.function.name;
-    const args = JSON.parse(toolCall.function.arguments);
-
-    console.log(
-      `Calling function '${name}' with args: ${JSON.stringify(args)}`
-    );
-
-    const result = await callFunction(name, args);
-    console.log(result);
+  const { message } = completion.choices[0];
+  if (!message.tool_calls?.length) {
+    console.log(message.content ?? message.refusal);
+    break;
   }
-};
 
-const callFunction = async (name, args) => {
-  if (name === "get_weather") {
-    return getWeather(args.location, args.unit);
+  messages.push(message);
+  for (const call of message.tool_calls) {
+    messages.push({
+      role: "tool",
+      tool_call_id: call.id,
+      content: getWeather(call),
+    });
   }
-};
-
-// Mocking a weather API call
-const getWeather = async (location, unit) => {
-  let unitSymbol = "C";
-  let temperature = 20;
-  if (unit === "fahrenheit") {
-    temperature = 68;
-    unitSymbol = "F";
-  }
-  return `The current weather in ${location} is ${temperature}°${unitSymbol}.`;
-};
-
-getCompletion();
+}
