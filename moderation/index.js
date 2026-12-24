@@ -1,4 +1,5 @@
 import OpenAI from "openai";
+
 const openai = new OpenAI();
 
 const moderation = await openai.moderations.create({

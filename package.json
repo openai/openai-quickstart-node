@@ -9,10 +9,15 @@
   },
   "scripts": {
     "start": "node responses/index.js",
+    "check": "biome check .",
+    "format": "biome check --write .",
     "test": "node --test"
   },
   "license": "MIT",
   "dependencies": {
     "openai": "^7.82.1"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "2.6.11"
   }
 }
