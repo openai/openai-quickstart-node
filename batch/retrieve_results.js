@@ -1,3 +1,4 @@
+import { pipeline } from "node:stream/promises";
 import { setTimeout as delay } from "node:timers/promises";
 import OpenAI from "openai";
 
@@ -5,7 +6,7 @@ const batchId = process.argv[2]?.trim();
 const flag = process.argv[3];
 if (
   !/^batch_[\w-]+$/.test(batchId) ||
-  (flag && flag !== "--wait") ||
+  (flag !== undefined && flag !== "--wait") ||
   process.argv.length > 4
 ) {
   console.error("Usage: node batch/retrieve_results.js <batch-id> [--wait]");
@@ -39,14 +40,15 @@ if (pending.includes(batch.status)) {
     process.exitCode = 1;
   }
 } else {
+  // Stream large files without buffering the entire batch in memory.
   // Expired or cancelled batches can still have partial results.
   if (batch.output_file_id) {
     const output = await openai.files.content(batch.output_file_id);
-    process.stdout.write(await output.text());
+    await pipeline(output.body, process.stdout, { end: false });
   }
   if (batch.error_file_id) {
     const errors = await openai.files.content(batch.error_file_id);
-    console.error(await errors.text());
+    await pipeline(errors.body, process.stderr, { end: false });
   }
   for (const error of batch.errors?.data ?? []) {
     console.error(error.message ?? error.code);

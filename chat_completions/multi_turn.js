@@ -22,8 +22,11 @@ try {
         messages,
       });
 
-      const { content, refusal } = completion.choices[0].message;
-      const reply = content ?? refusal;
+      const { message, finish_reason } = completion.choices[0];
+      const reply = message.refusal ?? message.content;
+      if (finish_reason !== "stop" || !reply) {
+        throw new Error(`No complete reply (finish_reason: ${finish_reason}).`);
+      }
       console.log(`Assistant: ${reply}`);
       messages.push({ role: "assistant", content: reply });
     }

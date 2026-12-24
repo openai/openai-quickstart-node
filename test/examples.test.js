@@ -69,6 +69,7 @@ function response(value) {
   return {
     object: "response",
     id: "resp_123",
+    status: "completed",
     output: [
       { type: "message", content: [{ type: "output_text", text: value }] },
     ],
@@ -76,7 +77,14 @@ function response(value) {
 }
 
 function chat(content, tool_calls) {
-  return { choices: [{ message: { role: "assistant", content, tool_calls } }] };
+  return {
+    choices: [
+      {
+        finish_reason: tool_calls ? "tool_calls" : "stop",
+        message: { role: "assistant", content, tool_calls },
+      },
+    ],
+  };
 }
 
 test("Responses prints text and continues the tutor conversation", async (t) => {
@@ -89,8 +97,45 @@ test("Responses prints text and continues the tutor conversation", async (t) => 
     response("Seven point zero seven"),
   ]);
   assert.equal(requests[1].body.previous_response_id, "resp_123");
-  assert.equal(requests[1].body.tools[0].type, "code_interpreter");
+  for (const { body } of requests) {
+    assert.equal(body.tools[0].type, "code_interpreter");
+    assert.equal(body.tool_choice, "required");
+    assert.ok(body.instructions);
+    assert.equal(body.instructions, requests[0].body.instructions);
+  }
   assert.match(stdout, /Five\nSeven point zero seven/);
+});
+
+test("incomplete responses do not print partial text or start a follow-up", async (t) => {
+  const incomplete = {
+    ...response("Partial answer"),
+    status: "incomplete",
+    incomplete_details: { reason: "max_output_tokens" },
+  };
+  for (const script of ["responses/index.js", "responses/math_tutor.js"]) {
+    const { stdout, stderr } = await run(t, script, [incomplete], {
+      exitCode: 1,
+    });
+    assert.equal(stdout, "");
+    assert.match(stderr, /max_output_tokens/);
+  }
+});
+
+test("the tutor stops if the first response has no usable text", async (t) => {
+  const refused = {
+    ...response(""),
+    output: [
+      { type: "reasoning", summary: [] },
+      {
+        type: "message",
+        content: [{ type: "refusal", refusal: "Cannot help." }],
+      },
+    ],
+  };
+  const { stderr } = await run(t, "responses/math_tutor.js", [refused], {
+    exitCode: 1,
+  });
+  assert.match(stderr, /Cannot help\./);
 });
 
 test("chat examples print text and vision sends both images", async (t) => {
@@ -105,6 +150,32 @@ test("chat examples print text and vision sends both images", async (t) => {
     parts.map((part) => part.type),
     ["text", "image_url", "image_url"],
   );
+  assert.notEqual(parts[1].image_url.url, parts[2].image_url.url);
+});
+
+test("chat stops on truncated or filtered replies before continuing the conversation", async (t) => {
+  for (const reason of ["length", "content_filter"]) {
+    const partial = chat(reason === "length" ? "Partial" : null);
+    partial.choices[0].finish_reason = reason;
+    const { stdout, stderr } = await run(
+      t,
+      "chat_completions/multi_turn.js",
+      [partial],
+      {
+        input: "First\nSecond\n",
+        exitCode: 1,
+      },
+    );
+    assert.equal(stdout, "");
+    assert.match(stderr, new RegExp(reason));
+  }
+});
+
+test("chat prints a refusal when there is no text", async (t) => {
+  const refusal = chat(null);
+  refusal.choices[0].message.refusal = "Cannot help.";
+  const { stdout } = await run(t, "chat_completions/index.js", [refusal]);
+  assert.equal(stdout.trim(), "Cannot help.");
 });
 
 test("multi-turn chat skips blank lines, keeps history, and exits", async (t) => {
@@ -148,12 +219,35 @@ test("function calling sends every tool result with its original call ID", async
     [chat(null, calls), chat("Forecast")],
   );
   assert.equal(requests[0].body.reasoning_effort, "none");
+  assert.equal(requests[0].body.tools[0].function.strict, true);
   assert.deepEqual(requests[1].body.messages.slice(1), [
     { role: "assistant", content: null, tool_calls: calls },
     { role: "tool", tool_call_id: "call_0", content: "New York: 68°F" },
     { role: "tool", tool_call_id: "call_1", content: "Paris: 20°C" },
   ]);
   assert.equal(stdout.trim(), "Forecast");
+});
+
+test("the weather example fails clearly if the model keeps requesting tools", async (t) => {
+  const turns = Array.from({ length: 4 }, (_, i) =>
+    chat(null, [
+      {
+        type: "function",
+        id: `call_${i}`,
+        function: {
+          name: "get_weather",
+          arguments: JSON.stringify({ location: "Paris", unit: "celsius" }),
+        },
+      },
+    ]),
+  );
+  const { stderr } = await run(
+    t,
+    "chat_completions/function_calling.js",
+    turns,
+    { exitCode: 1 },
+  );
+  assert.match(stderr, /turn limit/);
 });
 
 test("batch upload uses one model, unique IDs and the same endpoint as the job", async (t) => {
@@ -166,6 +260,8 @@ test("batch upload uses one model, unique IDs and the same endpoint as the job",
   assert.equal(job.path, "/v1/batches");
   assert.equal(job.body.input_file_id, "file_1");
   assert.equal(job.body.endpoint, "/v1/responses");
+  assert.equal(job.body.completion_window, "24h");
+  assert.match(file.body, /name="purpose"\r\n\r\nbatch/);
   const jsonl = await readFile(
     new URL("../batch/requests.jsonl", import.meta.url),
     "utf8",
@@ -175,11 +271,13 @@ test("batch upload uses one model, unique IDs and the same endpoint as the job",
     .trim()
     .split("\n")
     .map((line) => JSON.parse(line));
+  assert.equal(rows.length, 5);
   assert.equal(new Set(rows.map((row) => row.custom_id)).size, rows.length);
   for (const row of rows) {
     assert.equal(row.method, "POST");
     assert.equal(row.url, job.body.endpoint);
     assert.equal(row.body.model, rows[0].body.model);
+    assert.equal(row.body.reasoning.effort, "none");
     assert.ok(row.body.input);
   }
   assert.match(stdout, /retrieve_results.js batch_1/);
@@ -257,6 +355,39 @@ test("a pending batch can be checked again without resubmitting it", async (t) =
   assert.match(stderr, /retrieve_results.js batch_1/);
 });
 
+test("batch output preserves JSONL across chunk boundaries", async (t) => {
+  const rows = '{"custom_id":"café"}\n'.repeat(10000);
+  const { stdout } = await run(
+    t,
+    retrieve,
+    [
+      { id: "batch_1", status: "completed", output_file_id: "file_ok" },
+      (res) => {
+        const bytes = Buffer.from(rows);
+        const split = bytes.indexOf("é") + 1;
+        res.write(bytes.subarray(0, split));
+        res.end(bytes.subarray(split));
+      },
+    ],
+    { args },
+  );
+  assert.equal(stdout, rows);
+});
+
+test("invalid batch arguments fail before making a request", async (t) => {
+  for (const invalid of [
+    ["batch_1", "--watch"],
+    ["batch_1", ""],
+    ["batch_1/other"],
+  ]) {
+    const { stderr } = await run(t, retrieve, [], {
+      args: invalid,
+      exitCode: 1,
+    });
+    assert.match(stderr, /Usage:/);
+  }
+});
+
 for (const status of ["cancelled", "expired", "completed"]) {
   test(`${status} batch preserves partial output and reports failed rows`, async (t) => {
     const { requests, stdout, stderr } = await run(
@@ -320,15 +451,37 @@ test("existing fine-tuned models can be listed and used directly", async (t) => 
   assert.equal(requests[0].body.model, model);
 });
 
+test("the model list shows announced shutdown dates, including on the base model", async (t) => {
+  const { stdout } = await run(t, "fine_tuning/index.js", [
+    {
+      data: [
+        { id: "ft:example:org:custom:id", shutdown_date: "2027-01-14" },
+        { id: "other", shutdown_date: "2027-04-01" },
+        { id: "ft:other:org:custom:id" },
+      ],
+    },
+  ]);
+  assert.match(stdout, /ft:example:org:custom:id.*2027-01-14/);
+  assert.match(stdout, /ft:other:org:custom:id.*2027-04-01/);
+});
+
 test("the image example decodes the PNG into a new file", async (t) => {
   const png = Buffer.from("89504e470d0a1a0a", "hex");
   const { cwd, requests } = await run(t, "images/index.js", [
     { data: [{ b64_json: png.toString("base64") }] },
   ]);
   assert.equal(requests[0].body.output_format, "png");
+  assert.equal(requests[0].path, "/v1/images/generations");
   const [filename] = await readdir(cwd);
   assert.match(filename, /\.png$/);
   assert.deepEqual(await readFile(join(cwd, filename)), png);
+});
+
+test("a lost image response does not trigger another generation", async (t) => {
+  const { cwd } = await run(t, "images/index.js", [(res) => res.destroy()], {
+    exitCode: 1,
+  });
+  assert.deepEqual(await readdir(cwd), []);
 });
 
 test("missing image data does not leave an empty file", async (t) => {
@@ -339,18 +492,44 @@ test("missing image data does not leave an empty file", async (t) => {
   assert.deepEqual(await readdir(cwd), []);
 });
 
-test("embeddings and moderation use their dedicated endpoints", async (t) => {
+test("an unexpected image format does not leave a mislabeled PNG", async (t) => {
+  const { cwd, stderr } = await run(
+    t,
+    "images/index.js",
+    [{ data: [{ b64_json: Buffer.from("bad data").toString("base64") }] }],
+    { exitCode: 1 },
+  );
+  assert.match(stderr, /PNG/);
+  assert.deepEqual(await readdir(cwd), []);
+});
+
+test("embeddings print the complete vector as JSON", async (t) => {
+  const embedding = Array.from({ length: 1536 }, (_, i) => i / 1536);
   const vector = await run(t, "embeddings/index.js", [
-    { data: [{ embedding: [0.25] }] },
+    { data: [{ embedding }] },
   ]);
   assert.equal(vector.requests[0].path, "/v1/embeddings");
-  assert.match(vector.stdout, /0\.25/);
+  assert.deepEqual(JSON.parse(vector.stdout), embedding);
+});
+
+test("moderation sends text or multimodal input and preserves flags", async (t) => {
   for (const script of ["moderation/index.js", "moderation/images.js"]) {
     const { requests, stdout } = await run(t, script, [
-      { results: [{ flagged: false }] },
+      { results: [{ flagged: true }] },
     ]);
     assert.equal(requests[0].path, "/v1/moderations");
-    assert.deepEqual(JSON.parse(stdout), [{ flagged: false }]);
+    const { model, input } = requests[0].body;
+    assert.equal(model, "omni-moderation-latest");
+    if (script === "moderation/images.js") {
+      assert.deepEqual(
+        input.map((part) => part.type),
+        ["text", "image_url"],
+      );
+      assert.ok(URL.canParse(input[1].image_url.url));
+    } else {
+      assert.equal(typeof input, "string");
+    }
+    assert.deepEqual(JSON.parse(stdout), [{ flagged: true }]);
   }
 });
 

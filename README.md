@@ -4,13 +4,15 @@ Run your first [Responses API](https://developers.openai.com/api/docs/quickstart
 
 ## Run your first request
 
-Use [Node.js](https://nodejs.org/) 26 LTS with npm. The examples also run on Node 22 and 24. If you use nvm, run `nvm install` from the project directory to select the version in `.nvmrc`.
+Use [Node.js](https://nodejs.org/) 26 LTS with npm. The examples also run on Node 22 and 24.
 
 ```sh
 git clone https://github.com/openai/openai-quickstart-node.git
 cd openai-quickstart-node
 npm ci
 ```
+
+If you use nvm, run `nvm install` after `cd openai-quickstart-node` and before `npm ci` to select the version in `.nvmrc`.
 
 Create an [API key](https://platform.openai.com/api-keys) and set it in your current shell. Keep the key private. Running examples can incur [API charges](https://openai.com/api/pricing/).
 
@@ -36,7 +38,9 @@ You can also copy `.env.example` to `.env`, fill in the key, and pass that file 
 
 ## Examples
 
-Run these commands from the project directory. The first request and math tutor use `gpt-6.3-astra`. The Chat Completions and Batch examples use the lower-cost `gpt-6-luna`. See the [model guide](https://developers.openai.com/api/docs/models) for capabilities and availability.
+Start with the [Responses API](https://developers.openai.com/api/docs/guides/text) for new projects. The first request and math tutor use `gpt-6.3-astra`. The Chat Completions and Batch examples use the lower-cost `gpt-6-luna`. See the [model guide](https://developers.openai.com/api/docs/models) for capabilities and availability.
+
+Run these commands from the project directory.
 
 | What to try                                                                               | Command                                     |
 | ----------------------------------------------------------------------------------------- | ------------------------------------------- |
@@ -51,7 +55,10 @@ Run these commands from the project directory. The first request and math tutor 
 | [Moderate text](moderation/index.js)                                                      | `node moderation/index.js`                  |
 | [Moderate an image and text together](moderation/images.js)                               | `node moderation/images.js`                 |
 
-Image generation writes a new `strawberry-<timestamp>.png` in the current directory. The math tutor makes two requests and can incur a separate Code Interpreter container charge.
+- The tutor uses Code Interpreter on both turns and can incur a separate [container charge](https://developers.openai.com/api/docs/guides/tools-code-interpreter). It uses `previous_response_id` to continue from a [stored response](https://developers.openai.com/api/docs/guides/conversation-state). If your project disables response storage, start with the single-request example.
+- The weather example uses the SDK’s `runTools()` helper to call a local mock function. It allows up to four model turns. The temperatures are simulated.
+- Image generation saves `strawberry-<timestamp>.png` in the current directory. Automatic retries are off because a generation can be billed even if the connection drops.
+- The embedding example prints the entire vector as JSON. Use `node embeddings/index.js > embedding.json` to save it.
 
 ### Process a batch
 
@@ -60,12 +67,12 @@ Image generation writes a new `strawberry-<timestamp>.png` in the current direct
 
 The script sends successful rows to standard output and diagnostics to standard error. To save the JSONL, append `> results.jsonl` to the retrieval command. Match rows by `custom_id` because [batch results can arrive out of order](https://developers.openai.com/api/docs/guides/batch). The script preserves available partial results and exits with a nonzero status for failed requests, cancelled or expired batches, and polling timeouts.
 
-### Use an existing fine-tuned model
+### Optional steps for projects with existing fine-tuned models
 
-1. Run [`node fine_tuning/index.js`](fine_tuning/index.js) to list the fine-tuned models available to your project.
-2. Run [`node fine_tuning/use_model.js "ft:..."`](fine_tuning/use_model.js), replacing `ft:...` with the full ID of a model that supports Chat Completions.
+The self-serve fine-tuning API has [shut down](https://developers.openai.com/api/docs/deprecations#update-to-openais-self-serve-fine-tuning). Existing fine-tuned models can serve requests until their base models shut down.
 
-The Assistants API and self-serve fine-tuning jobs have [shut down](https://developers.openai.com/api/docs/deprecations). The math tutor now uses Responses and `previous_response_id` for conversation history. Fine-tuned models can still serve requests until their base model shuts down. Job IDs no longer work.
+1. Run [`node fine_tuning/index.js`](fine_tuning/index.js) to list available model IDs and any shutdown dates returned by the API. Check the base model against [upcoming deprecations](https://developers.openai.com/api/docs/deprecations#upcoming-deprecations) before choosing one.
+2. If you have an active model that supports Chat Completions, run [`node fine_tuning/use_model.js "ft:..."`](fine_tuning/use_model.js), replacing `ft:...` with the full model ID. Training job IDs won't work.
 
 ## Development
 

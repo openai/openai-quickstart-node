@@ -7,4 +7,9 @@ const response = await openai.responses.create({
   input: "Write a haiku about recursion in programming.",
 });
 
+if (response.status !== "completed" || !response.output_text) {
+  const reason = response.error?.message ?? response.incomplete_details?.reason;
+  throw new Error(reason ?? "The response contained no text.");
+}
+
 console.log(response.output_text);
