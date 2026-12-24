@@ -69,4 +69,12 @@ The Assistants API and self-serve fine-tuning jobs have [shut down](https://deve
 
 ## Development
 
-Run `npm test` to exercise the examples against a local mock API. The tests use Node’s built-in test runner and require no API key.
+```sh
+npm run check
+npm test
+npm run format
+```
+
+`npm run check` checks formatting, imports, and lint rules with [Biome](https://biomejs.dev/). `npm test` runs the examples against a local mock API using Node's test runner. Neither command needs an API key. Use `npm run format` to apply formatting and safe fixes.
+
+[GitHub Actions](.github/workflows/ci.yml) runs both checks on Node 22, 24, and 26 for pull requests, pushes to `master`, and version tags. Pushing a tag such as `v1.2.3` publishes a GitHub release with generated notes and source archives after all checks pass.
