@@ -14,7 +14,7 @@ async function run(
   t,
   script,
   replies,
-  { args = [], input = "", exitCode = 0 } = {},
+  { args = [], input = "", exitCode = 0, nodeArgs = [] } = {},
 ) {
   const cwd = await mkdtemp(join(tmpdir(), "quickstart-"));
   t.after(() => rm(cwd, { recursive: true, force: true }));
@@ -46,7 +46,7 @@ async function run(
   t.after(() => server.close());
 
   const filename = fileURLToPath(new URL(`../${script}`, import.meta.url));
-  const child = spawn(process.execPath, [filename, ...args], {
+  const child = spawn(process.execPath, [...nodeArgs, filename, ...args], {
     cwd,
     timeout: 10_000,
     env: {
@@ -213,6 +213,36 @@ test("batch downloads the output file without another job request", async (t) =>
   assert.deepEqual(
     requests.map(({ method, path }) => `${method} ${path}`),
     ["GET /v1/batches/batch_1", "GET /v1/files/file_ok/content"],
+  );
+  assert.equal(stdout, output);
+});
+
+test("batch --wait downloads immediately when the next poll reports completion", async (t) => {
+  const { requests, stdout } = await run(
+    t,
+    retrieve,
+    [
+      { id: "batch_1", status: "in_progress" },
+      (res) => res.end(), // Record the wait between the two status checks.
+      { id: "batch_1", status: "completed", output_file_id: "file_ok" },
+      output,
+    ],
+    {
+      args: [...args, "--wait"],
+      nodeArgs: [
+        "--import",
+        new URL("../test-support/mock-poll-delay.js", import.meta.url).href,
+      ],
+    },
+  );
+  assert.deepEqual(
+    requests.map(({ method, path }) => `${method} ${path}`),
+    [
+      "GET /v1/batches/batch_1",
+      "POST /test/delay/30000",
+      "GET /v1/batches/batch_1",
+      "GET /v1/files/file_ok/content",
+    ],
   );
   assert.equal(stdout, output);
 });
