@@ -1,34 +1,34 @@
+import { createInterface } from "node:readline";
 import OpenAI from "openai";
-import readline from "readline";
 
 const openai = new OpenAI();
-
-// Create a readline interface to read user input from the terminal
-const rl = readline.createInterface({
+const messages = [];
+const terminal = createInterface({
   input: process.stdin,
   output: process.stdout,
+  prompt: "You: ",
 });
 
-const messages = [{ role: "system", content: "You are a helpful assistant." }];
+try {
+  if (process.stdin.isTTY) terminal.prompt();
+  for await (const line of terminal) {
+    const input = line.trim();
+    if (input === "/exit") break;
 
-// Send an array of messages to the Chat Completions API
-async function chat() {
-  rl.question("You: ", async (input) => {
-    messages.push({ role: "user", content: input });
+    if (input) {
+      messages.push({ role: "user", content: input });
+      const completion = await openai.chat.completions.create({
+        model: "gpt-6-luna",
+        messages,
+      });
 
-    const completion = await openai.chat.completions.create({
-      model: "gpt-4o-mini",
-      messages: messages,
-    });
-
-    const response = completion.choices[0].message.content;
-    console.log(`Assistant: ${response}`);
-
-    messages.push({ role: "assistant", content: response });
-
-    chat();
-  });
+      const { content, refusal } = completion.choices[0].message;
+      const reply = content ?? refusal;
+      console.log(`Assistant: ${reply}`);
+      messages.push({ role: "assistant", content: reply });
+    }
+    if (process.stdin.isTTY && !terminal.closed) terminal.prompt();
+  }
+} finally {
+  terminal.close();
 }
-
-// Start a multi-turn conversation in the terminal
-chat();

@@ -1,14 +1,18 @@
 {
   "name": "openai-quickstart-node",
   "version": "1.0.0",
-  "description": "node quickstart for OpenAI APIs",
-  "main": "index.js",
+  "private": true,
+  "description": "OpenAI API examples for Node.js",
+  "type": "module",
+  "engines": {
+    "node": ">=22.0.0"
+  },
   "scripts": {
-    "test": "echo \"Error: no test specified\" && exit 1"
+    "start": "node responses/index.js",
+    "test": "node --test"
   },
   "license": "MIT",
   "dependencies": {
-    "openai": "^4.79.2"
-  },
-  "type": "module"
+    "openai": "^7.82.1"
+  }
 }

@@ -1,163 +1,72 @@
-# OpenAI API Quickstart - Node.js
+# OpenAI API quickstart for Node.js
 
-This repository provides a collection of examples demonstrating how to use the OpenAI APIs with the Node.js SDK.
+Run your first [Responses API](https://developers.openai.com/api/docs/quickstart) request, then explore chat, tool calling, images, embeddings, moderation, and asynchronous batches. Each example is a standalone JavaScript file using the [OpenAI Node SDK](https://github.com/openai/openai-node).
 
-The examples are organized by API, with each folder dedicated to a specific API:
+## Run your first request
 
-- Chat Completions
-- Assistants
-- Fine-tuning
-- Embeddings
-- Moderation
-- Batch Processing
-- Images
+Use [Node.js](https://nodejs.org/) 26 LTS with npm. The examples also run on Node 22 and 24. If you use nvm, run `nvm install` from the project directory to select the version in `.nvmrc`.
 
-Within each folder, you'll find a basic example to get started. For some APIs, additional examples are also included to explore more advanced use cases.
+```sh
+git clone https://github.com/openai/openai-quickstart-node.git
+cd openai-quickstart-node
+npm ci
+```
 
-## Prerequisites
+Create an [API key](https://platform.openai.com/api-keys) and set it in your current shell. Keep the key private. Running examples can incur [API charges](https://openai.com/api/pricing/).
 
-To run the examples with the Node.js SDK, you will need:
+**macOS or Linux**
 
-- A recent version of [Node.js](https://nodejs.org/) (>= 16.0.0)
-- A recent version of [npm](https://www.npmjs.com/) or another node package manager
-- An OpenAI API key (you can get one from your [OpenAI dashboard](https://platform.openai.com/settings/organization/api-keys))
+```sh
+export OPENAI_API_KEY="your-api-key"
+```
 
-## How to use
+**Windows PowerShell**
 
-1. Clone this repository
+```powershell
+$env:OPENAI_API_KEY = "your-api-key"
+```
 
-   ```bash
-   $ git clone https://github.com/openai/openai-quickstart-node.git
-   ```
+Run the [first example](responses/index.js) to print a haiku about recursion.
 
-2. Navigate into the project directory
+```sh
+npm start
+```
 
-   ```bash
-   $ cd openai-quickstart-node
-   ```
-
-3. Install the OpenAI Node.js SDK
-
-   ```bash
-   $ npm install openai
-   ```
-
-4. Set your OpenAI API key in environment variables
-
-   **In the terminal session:**
-
-   Bash (Mac/Linux):
-
-   ```bash
-   $ export OPENAI_API_KEY=<your-api-key>
-   ```
-
-   PowerShell (Windows):
-
-   ```bash
-   $ setx OPENAI_API_KEY "<your_api_key>"
-   ```
-
-   **Set it globally:**
-
-   Add this line to your `.bashrc` or `.zshrc` file on Mac/Linux:
-
-   ```bash
-   $ export OPENAI_API_KEY=<your-api-key>
-   ```
-
-   Or update your system environment variables on Windows.
-
-5. Run each script individually
-
-   ```bash
-   $ node path/to/script.js
-   ```
-
-   For example, to run the basic chat completions example:
-
-   ```bash
-   $ node chat_completions/index.js
-   ```
+You can also copy `.env.example` to `.env`, fill in the key, and pass that file to Node for any example, for instance `node --env-file=.env responses/index.js`. Keep `.env` out of source control.
 
 ## Examples
 
-Explore the examples below to learn how to use the Node.js SDK for your specific use case.
+Run these commands from the project directory. The first request and math tutor use `gpt-6.3-astra`. The Chat Completions and Batch examples use the lower-cost `gpt-6-luna`. See the [model guide](https://developers.openai.com/api/docs/models) for capabilities and availability.
 
-<table>
-  <tr>
-    <th>API</th>
-    <th>Example</th>
-    <th>Path</th>
-  </tr>
-  <tr>
-    <td rowspan="4">Chat Completions</td>
-    <td>Basic example</td>
-    <td><a href="/chat_completions/index.js">chat_completions/index.js</a></td>
-  </tr>
-  <tr>
-    <td>Multi-turn conversation</td>
-    <td><a href="/chat_completions/multi_turn.js">chat_completions/multi_turn.js</a></td>
-  </tr>
-    <tr>
-    <td>Function Calling</td>
-    <td><a href="/chat_completions/function_calling.js">chat_completions/function_calling.js</a></td>
-  </tr>
-  <tr>
-    <td>Vision (image input)</td>
-    <td><a href="/chat_completions/vision.js">chat_completions/vision.js</a></td>
-  </tr>
-  <tr>
-    <td rowspan="2">Assistants</td>
-    <td>Create an assistant</td>
-    <td><a href="/assistants/index.js">assistants/index.js</a></td>
-  </tr>
-  <tr>
-    <td>Example thread</td>
-    <td><a href="/assistants/thread.js">assistants/thread.js {assistant-id}</a></td>
-  </tr>
-  <tr>
-  <td rowspan="2">Fine-tuning</td>
-  <td>Create a fine-tuned model</td>
-  <td><a href="/fine_tuning/index.js">fine_tuning/index.js</a></td>
-  </tr>
-  <tr>
-    <td>Use a fine-tuned model</td>
-    <td><a href="/fine_tuning/use_model.js">fine_tuning/use_model.js {job-id}</a></td>
-  </tr>
-  <tr>
-    <td rowspan="1">Embeddings</td>
-    <td>Generate embeddings</td>
-    <td><a href="/embeddings/index.js">embeddings/index.js</a></td>
-  </tr>
-  <tr>
-    <td rowspan="2">Moderation</td>
-    <td>Moderate text</td>
-    <td><a href="/moderation/index.js">moderation/index.js</a></td>
-  </tr>
-  <tr>
-    <td>Moderate images & text</td>
-    <td><a href="/moderation/images.js">moderation/images.js</a></td>
-  </tr>
-  <tr>
-    <td rowspan="2">Batch</td>
-    <td>Create a batch job</td>
-    <td><a href="/batch/index.js">batch/index.js</a></td>
-  </tr>
-  <tr>
-    <td>Get batch job results</td>
-    <td><a href="/batch/retrieve_results.js">batch/retrieve_results.js {job-id}</a></td>
-  </tr>
-  <tr>
-    <td rowspan="1">Images</td>
-    <td>Generate an image</td>
-    <td><a href="/images/index.js">images/index.js</a></td>
-  </tr>
-</table>
+| What to try                                                                               | Command                                     |
+| ----------------------------------------------------------------------------------------- | ------------------------------------------- |
+| [Generate text with Responses](responses/index.js)                                        | `node responses/index.js`                   |
+| [Solve a math problem with Code Interpreter and ask a follow-up](responses/math_tutor.js) | `node responses/math_tutor.js`              |
+| [Send a Chat Completions request](chat_completions/index.js)                              | `node chat_completions/index.js`            |
+| [Chat in the terminal](chat_completions/multi_turn.js) (type `/exit` to quit)             | `node chat_completions/multi_turn.js`       |
+| [Call a mock weather function for two cities](chat_completions/function_calling.js)       | `node chat_completions/function_calling.js` |
+| [Compare two images](chat_completions/vision.js)                                          | `node chat_completions/vision.js`           |
+| [Generate a PNG with GPT Image 2.6 Flare](images/index.js)                                | `node images/index.js`                      |
+| [Create a vector with text-embedding-3-small](embeddings/index.js)                        | `node embeddings/index.js`                  |
+| [Moderate text](moderation/index.js)                                                      | `node moderation/index.js`                  |
+| [Moderate an image and text together](moderation/images.js)                               | `node moderation/images.js`                 |
 
-## Additional Resources
+Image generation writes a new `strawberry-<timestamp>.png` in the current directory. The math tutor makes two requests and can incur a separate Code Interpreter container charge.
 
-For more in-depth examples within front-end applications, including with streaming responses, check out these additional resources:
+### Process a batch
 
-- [Assistants API Quickstart](https://github.com/openai/openai-assistants-quickstart)
-- [Sample apps with Structured Outputs](https://github.com/openai/openai-structured-outputs-samples)
+1. Run [`node batch/index.js`](batch/index.js) once to upload [five sample requests](batch/requests.jsonl) and create a batch. Save the printed batch ID. Each run submits a new batch.
+2. Run [`node batch/retrieve_results.js batch_abc123`](batch/retrieve_results.js) with your batch ID. Repeat this command later if the batch is still running, or append `--wait` to poll every 30 seconds for up to 20 minutes. A batch can take up to 24 hours.
+
+The script sends successful rows to standard output and diagnostics to standard error. To save the JSONL, append `> results.jsonl` to the retrieval command. Match rows by `custom_id` because [batch results can arrive out of order](https://developers.openai.com/api/docs/guides/batch). The script preserves available partial results and exits with a nonzero status for failed requests, cancelled or expired batches, and polling timeouts.
+
+### Use an existing fine-tuned model
+
+1. Run [`node fine_tuning/index.js`](fine_tuning/index.js) to list the fine-tuned models available to your project.
+2. Run [`node fine_tuning/use_model.js "ft:..."`](fine_tuning/use_model.js), replacing `ft:...` with the full ID of a model that supports Chat Completions.
+
+The Assistants API and self-serve fine-tuning jobs have [shut down](https://developers.openai.com/api/docs/deprecations). The math tutor now uses Responses and `previous_response_id` for conversation history. Fine-tuned models can still serve requests until their base model shuts down. Job IDs no longer work.
+
+## Development
+
+Run `npm test` to exercise the examples against a local mock API. The tests use Node’s built-in test runner and require no API key.
