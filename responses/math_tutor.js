@@ -1,4 +1,5 @@
 import OpenAI from "openai";
+import { finalText } from "./final_text.js";
 
 const openai = new OpenAI();
 const tutor = {
@@ -10,7 +11,8 @@ const tutor = {
 };
 
 function printAnswer(response) {
-  if (response.status !== "completed" || !response.output_text) {
+  const text = finalText(response);
+  if (response.status !== "completed" || !text) {
     const refusal = response.output
       .flatMap((item) => (item.type === "message" ? item.content : []))
       .find((part) => part.type === "refusal");
@@ -21,7 +23,7 @@ function printAnswer(response) {
         "The tutor returned no answer.",
     );
   }
-  console.log(response.output_text);
+  console.log(text);
 }
 
 const first = await openai.responses.create({

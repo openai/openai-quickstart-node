@@ -1,4 +1,5 @@
 import OpenAI from "openai";
+import { finalText } from "./final_text.js";
 
 const openai = new OpenAI();
 
@@ -7,9 +8,10 @@ const response = await openai.responses.create({
   input: "Write a haiku about recursion in programming.",
 });
 
-if (response.status !== "completed" || !response.output_text) {
+const text = finalText(response);
+if (response.status !== "completed" || !text) {
   const reason = response.error?.message ?? response.incomplete_details?.reason;
   throw new Error(reason ?? "The response contained no text.");
 }
 
-console.log(response.output_text);
+console.log(text);
