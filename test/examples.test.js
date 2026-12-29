@@ -106,6 +106,35 @@ test("Responses prints text and continues the tutor conversation", async (t) => 
   assert.match(stdout, /Five\nSeven point zero seven/);
 });
 
+test("Responses prints only the answer after commentary", async (t) => {
+  const progress = { ...response("Working…").output[0], phase: "commentary" };
+  const result = response("Done");
+  result.output.unshift(progress);
+  const basic = await run(t, "responses/index.js", [result]);
+  assert.equal(basic.stdout.trim(), "Done");
+
+  const tutor = await run(t, "responses/math_tutor.js", [
+    result,
+    response("Next"),
+  ]);
+  assert.equal(tutor.stdout.trim(), "Done\nNext");
+});
+
+test("commentary alone does not start another tutor request", async (t) => {
+  const progress = response("Working…");
+  progress.output[0].phase = "commentary";
+  const { stdout, stderr } = await run(
+    t,
+    "responses/math_tutor.js",
+    [progress],
+    {
+      exitCode: 1,
+    },
+  );
+  assert.equal(stdout, "");
+  assert.match(stderr, /no answer/i);
+});
+
 test("incomplete responses do not print partial text or start a follow-up", async (t) => {
   const incomplete = {
     ...response("Partial answer"),
