@@ -512,6 +512,46 @@ test("embeddings print the complete vector as JSON", async (t) => {
   assert.deepEqual(JSON.parse(vector.stdout), embedding);
 });
 
+test("semantic search ranks documents by similarity using the returned input indices", async (t) => {
+  const { requests, stdout } = await run(
+    t,
+    "embeddings/search.js",
+    [
+      {
+        data: [
+          { index: 3, embedding: [1, 0] },
+          { index: 0, embedding: [0.6, 0.8] },
+          { index: 2, embedding: [0, 1] },
+          { index: 1, embedding: [-0.6, -0.8] },
+        ],
+      },
+    ],
+    { args: ["Where is my package?"] },
+  );
+  const [{ path, body }] = requests;
+  assert.equal(path, "/v1/embeddings");
+  assert.equal(body.model, "text-embedding-3-small");
+  assert.equal(body.encoding_format, "float");
+  assert.equal(body.input[0], "Where is my package?");
+  assert.equal(body.input.length, 4);
+  assert.deepEqual(stdout.trim().split(/\r?\n/), [
+    `0.800 ${body.input[2]}`,
+    `0.600 ${body.input[3]}`,
+    `-1.000 ${body.input[1]}`,
+  ]);
+});
+
+test("semantic search rejects missing vectors before printing a ranking", async (t) => {
+  const { stdout, stderr } = await run(
+    t,
+    "embeddings/search.js",
+    [{ data: [{ index: 0, embedding: [1, 0] }] }],
+    { exitCode: 1 },
+  );
+  assert.equal(stdout, "");
+  assert.match(stderr, /one embedding per input/);
+});
+
 test("moderation sends text or multimodal input and preserves flags", async (t) => {
   for (const script of ["moderation/index.js", "moderation/images.js"]) {
     const { requests, stdout } = await run(t, script, [
