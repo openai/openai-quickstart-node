@@ -67,6 +67,16 @@ Run these commands from the project directory.
 
 The script sends successful rows to standard output and diagnostics to standard error. To save the JSONL, append `> results.jsonl` to the retrieval command. Match rows by `custom_id` because [batch results can arrive out of order](https://developers.openai.com/api/docs/guides/batch). The script preserves available partial results and exits with a nonzero status for failed requests, cancelled or expired batches, and polling timeouts.
 
+To check which requests need attention after a completed, expired, or cancelled batch, run [`node batch/check_results.js batch_abc123`](batch/check_results.js). It reads the original input, output, and error files from the API and prints one JSON line per request in input order. For example:
+
+```jsonl
+{"custom_id":"request-1","status":"completed"}
+{"custom_id":"request-2","status":"failed","error_code":"batch_expired"}
+{"custom_id":"request-3","status":"missing"}
+```
+
+`missing` means neither result file contained that ID. A response can also be `incomplete` even when the HTTP request succeeded. The command exits with a nonzero status if any request needs review. Check the original results before retrying. The command only reads files and never submits a batch.
+
 ### Optional steps for projects with existing fine-tuned models
 
 The self-serve fine-tuning API has [shut down](https://developers.openai.com/api/docs/deprecations#update-to-openais-self-serve-fine-tuning). Existing fine-tuned models can serve requests until their base models shut down.

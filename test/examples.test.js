@@ -355,6 +355,119 @@ test("a pending batch can be checked again without resubmitting it", async (t) =
   assert.match(stderr, /retrieve_results.js batch_1/);
 });
 
+const checkResults = "batch/check_results.js";
+const completedBatch = {
+  id: "batch_1",
+  status: "completed",
+  input_file_id: "file_in",
+  output_file_id: "file_out",
+};
+
+test("batch report matches out-of-order rows to the submitted file", async (t) => {
+  const { stdout, requests } = await run(
+    t,
+    checkResults,
+    [
+      completedBatch,
+      '{"custom_id":"café","body":{"input":"private"}}\r\n{"custom_id":"2"}',
+      (res) => {
+        const raw = Buffer.from(
+          '{"custom_id":"2","response":{"status_code":200,"body":{"status":"completed"}}}\n' +
+            '{"custom_id":"café","response":{"status_code":200,"body":{"status":"completed"}}}',
+        );
+        const split = raw.indexOf("é") + 1;
+        res.write(raw.subarray(0, split));
+        res.end(raw.subarray(split));
+      },
+    ],
+    { args },
+  );
+  assert.deepEqual(
+    requests.map((r) => [r.method, r.path]),
+    [
+      ["GET", "/v1/batches/batch_1"],
+      ["GET", "/v1/files/file_in/content"],
+      ["GET", "/v1/files/file_out/content"],
+    ],
+  );
+  assert.deepEqual(stdout.trim().split("\n").map(JSON.parse), [
+    { custom_id: "café", status: "completed" },
+    { custom_id: "2", status: "completed" },
+  ]);
+});
+
+test("batch report separates incomplete, failed and missing requests", async (t) => {
+  const { stdout, stderr } = await run(
+    t,
+    checkResults,
+    [
+      { ...completedBatch, status: "expired", error_file_id: "file_err" },
+      ["a", "b", "c", "d"]
+        .map((custom_id) => JSON.stringify({ custom_id }))
+        .join("\n"),
+      '{"custom_id":"c","response":{"status_code":200,"body":{"status":"incomplete"}}}\n' +
+        '{"custom_id":"a","response":{"status_code":200,"body":{"status":"completed"}}}',
+      '{"custom_id":"b","response":null,"error":{"code":"batch_expired","message":"private"}}',
+    ],
+    { args, exitCode: 1 },
+  );
+  assert.deepEqual(stdout.trim().split("\n").map(JSON.parse), [
+    { custom_id: "a", status: "completed" },
+    { custom_id: "b", status: "failed", error_code: "batch_expired" },
+    { custom_id: "c", status: "incomplete" },
+    { custom_id: "d", status: "missing" },
+  ]);
+  assert.doesNotMatch(stdout + stderr, /private/);
+});
+
+test("batch report refuses ambiguous data before printing rows", async (t) => {
+  const row = '{"custom_id":"a"}';
+  const success =
+    '{"custom_id":"a","response":{"status_code":200,"body":{"status":"completed"}}}';
+  for (const replies of [
+    [completedBatch, `${row}\n${row}`],
+    [completedBatch, row, '{"custom_id":"other","error":{"code":"failed"}}'],
+    [completedBatch, row, `${success}\n${success}`],
+    [completedBatch, row, `${success}\nprivate invalid JSON`],
+    [
+      { ...completedBatch, error_file_id: "file_err" },
+      row,
+      success,
+      '{"custom_id":"a","error":{"code":"failed"}}',
+    ],
+  ]) {
+    const { stdout, stderr } = await run(t, checkResults, replies, {
+      args,
+      exitCode: 1,
+    });
+    assert.equal(stdout, "");
+    assert.match(stderr, /custom_id|JSON/);
+    assert.doesNotMatch(stderr, /private/);
+  }
+});
+
+test("batch report stops on a truncated input file", async (t) => {
+  const { stdout, stderr } = await run(
+    t,
+    checkResults,
+    [{ ...completedBatch, request_counts: { total: 2 } }, '{"custom_id":"a"}'],
+    { args, exitCode: 1 },
+  );
+  assert.equal(stdout, "");
+  assert.match(stderr, /request count/);
+});
+
+test("batch report waits for a terminal state before reading files", async (t) => {
+  const { stdout, stderr } = await run(
+    t,
+    checkResults,
+    [{ ...completedBatch, status: "in_progress" }],
+    { args, exitCode: 1 },
+  );
+  assert.equal(stdout, "");
+  assert.match(stderr, /in_progress/);
+});
+
 test("batch output preserves JSONL across chunk boundaries", async (t) => {
   const rows = '{"custom_id":"café"}\n'.repeat(10000);
   const { stdout } = await run(
