@@ -52,6 +52,7 @@ Run these commands from the project directory.
 | [Compare two images](chat_completions/vision.js)                                          | `node chat_completions/vision.js`           |
 | [Generate a PNG with GPT Image 2.6 Flare](images/index.js)                                | `node images/index.js`                      |
 | [Create a vector with text-embedding-3-small](embeddings/index.js)                        | `node embeddings/index.js`                  |
+| [Rank help articles by similarity to a query](embeddings/search.js)                       | `node embeddings/search.js`                 |
 | [Moderate text](moderation/index.js)                                                      | `node moderation/index.js`                  |
 | [Moderate an image and text together](moderation/images.js)                               | `node moderation/images.js`                 |
 
@@ -59,6 +60,7 @@ Run these commands from the project directory.
 - The weather example uses the SDK’s `runTools()` helper to call a local mock function. It allows up to four model turns. The temperatures are simulated.
 - Image generation saves `strawberry-<timestamp>.png` in the current directory. Automatic retries are off because a generation can be billed even if the connection drops.
 - The embedding example prints the entire vector as JSON. Use `node embeddings/index.js > embedding.json` to save it.
+- Try `node embeddings/search.js "Where is my package?"` to change the query. The search example embeds the query and three short documents in a single request, then ranks them locally by [cosine similarity](https://developers.openai.com/api/docs/guides/embeddings). For repeated searches, save the document vectors and embed only the new query with the same model.
 
 ### Process a batch
 
